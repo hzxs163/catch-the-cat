@@ -12,7 +12,7 @@
 
 **在线试玩：** <https://hzxs163.github.io/catch-the-cat/>
 
-**Cloudflare Pages：** <https://catch-the-cat.pages.dev/>
+**Cloudflare Pages：** <https://catch-the-cat-0mi.pages.dev/>
 
 ## 玩法
 
