@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>围住小猫</title>
+<style>
+:root{
+  --bg-color:#f0f2f5;
+  --card-bg:#ffffff;
+  --shadow:0 8px 30px rgba(0,0,0,.08);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  background-color:var(--bg-color);
+  background-image:linear-gradient(135deg,#f5f7fa 0%,#c3cfe2 100%);
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+}
+.container{
+  background-color:var(--card-bg);
+  border-radius:20px;
+  box-shadow:var(--shadow);
+  padding:30px;
+  text-align:center;
+  width:100%;
+  max-width:700px;
+  margin:auto;
+  position:relative;
+}
+#catch-the-cat{
+  width:100%;
+  display:block;
+  margin:0 auto;
+  position:relative;
+  z-index:1;
+  cursor:default;
+  -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-user-select:none;
+  user-select:none;
+}
+#catch-the-cat div,#catch-the-cat span{font-size:18px!important;font-weight:bold;margin-bottom:10px;display:block}
+#catch-the-cat canvas{max-width:100%;height:auto!important;border-radius:10px}
+@media(max-width:600px){
+  .container{padding:15px}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div id="catch-the-cat"></div>
+</div>
+<script src="assets/phaser.min.js"></script>
+<script src="assets/catch-the-cat.js"></script>
+<script>
+window.game = new CatchTheCatGame({
+  w: 11,
+  h: 11,
+  r: 20,
+  backgroundColor: 0xffffff,
+  parent: "catch-the-cat",
+  statusBarAlign: "center",
+  credit: " "
+});
+(function hideCredit(){
+  var sc = window.game.mainScene;
+  if (sc && sc.creditText) {
+    sc.creditText.setVisible(false);
+    return;
+  }
+  requestAnimationFrame(hideCredit);
+})();
+</script>
+</body>
+</html>
