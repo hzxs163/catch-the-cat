@@ -5,11 +5,14 @@
   <img alt="Phaser" src="https://img.shields.io/badge/Phaser-3.16.1-8e44ad?logo=phaser&logoColor=white">
   <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-vanilla-f7df1e?logo=javascript&logoColor=black">
   <img alt="离线可玩" src="https://img.shields.io/badge/%E7%A6%BB%E7%BA%BF%E5%8F%AF%E7%8E%A9-yes-2ea44f">
+  <img alt="PWA" src="https://img.shields.io/badge/PWA-ready-5a0fc8">
 </p>
 
-复刻吾爱破解（52pojie）404 页面上的经典围猫小游戏。纯前端实现，无构建、无后端，打开即玩，也可完全离线运行。
+复刻吾爱破解（52pojie）404 页面上的经典围猫小游戏。纯前端实现，无构建、无后端，打开即玩，也可完全离线运行。支持添加到主屏幕（PWA），首次加载后断网也能继续玩。
 
 **在线试玩：** <https://hzxs163.github.io/catch-the-cat/>
+
+**Cloudflare Pages：** <https://catch-the-cat.pages.dev/>
 
 ## 玩法
 
@@ -34,12 +37,18 @@ python -m http.server 8000
 ```
 .
 ├── index.html            页面与游戏初始化
+├── manifest.json         PWA 应用信息
+├── sw.js                 Service Worker（离线缓存）
 └── assets/
     ├── catch-the-cat.js  原版游戏逻辑
     ├── phaser.min.js     Phaser 3.16.1
     ├── favicon.svg       标签页图标（矢量）
     ├── favicon-32.png    标签页图标（位图兜底）
-    └── apple-touch-icon.png  添加到主屏幕图标
+    ├── apple-touch-icon.png  添加到主屏幕图标
+    ├── icon-192.png      PWA 图标
+    ├── icon-512.png
+    ├── icon-maskable-192.png
+    └── icon-maskable-512.png
 ```
 
 ## 说明
