@@ -97,12 +97,83 @@ body{
     border-radius:0;
   }
 }
+@media(max-width:600px) and (orientation:portrait){
+  :root{--page-pad:10px;--card-pad:14px;--chrome-x:0px;--chrome-y:48px}
+  body{padding-left:0;padding-right:0}
+  .container{
+    width:100%;
+    max-width:100%;
+    padding:14px 0;
+    border-radius:0;
+    box-shadow:none;
+  }
+  #catch-the-cat{
+    width:min(calc(100vw - var(--safe-l) - var(--safe-r)),570px,calc((100vh - var(--chrome-y) - var(--safe-t) - var(--safe-b)) * 0.9501));
+    width:min(calc(100vw - var(--safe-l) - var(--safe-r)),570px,calc((100dvh - var(--chrome-y) - var(--safe-t) - var(--safe-b)) * 0.9501));
+    aspect-ratio:476 / 501;
+    overflow:hidden;
+    border-radius:0;
+  }
+  #catch-the-cat canvas{
+    position:absolute;
+    left:-10.924%;
+    top:0;
+    width:119.748%!important;
+    height:auto!important;
+    max-width:none;
+    border-radius:0;
+  }
+}
+.fs-btn{
+  position:fixed;
+  right:calc(28px + var(--safe-r));
+  bottom:calc(24px + var(--safe-b));
+  width:52px;
+  height:52px;
+  border-radius:50%;
+  border:0;
+  background:rgba(0,0,0,.55);
+  color:#fff;
+  font:600 14px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index:20;
+  cursor:pointer;
+  box-shadow:0 4px 14px rgba(0,0,0,.22);
+  -webkit-tap-highlight-color:transparent;
+}
+@media (pointer:coarse),(max-width:900px){
+  .fs-btn{display:flex}
+}
+html:fullscreen .fs-btn,html:-webkit-full-screen .fs-btn{display:none}
+.fs-toast{
+  position:fixed;
+  left:50%;
+  bottom:calc(84px + var(--safe-b));
+  transform:translateX(-50%) translateY(8px);
+  background:rgba(0,0,0,.82);
+  color:#fff;
+  font-size:13px;
+  line-height:1.4;
+  padding:8px 14px;
+  border-radius:18px;
+  max-width:80vw;
+  text-align:center;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .2s,transform .2s;
+  z-index:30;
+}
+.fs-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
 </head>
 <body>
 <div class="container">
   <div id="catch-the-cat"></div>
 </div>
+<button id="fs-btn" class="fs-btn" type="button" aria-label="横屏全屏">横屏</button>
+<div id="fs-toast" class="fs-toast" role="status"></div>
 <script src="assets/phaser.min.js"></script>
 <script src="assets/catch-the-cat.js"></script>
 <script>
@@ -119,23 +190,43 @@ window.game = new CatchTheCatGame({
 <script>
 (function () {
   var compactQuery = window.matchMedia('(orientation: landscape) and (max-height: 600px)');
+  var portraitQuery = window.matchMedia('(max-width: 600px) and (orientation: portrait)');
   var resetButton = null;
   var applied = null;
+  var immersiveTried = false;
+  var toastTimer = null;
 
-  function applyCompactLayout() {
-    var scene;
+  function getScene() {
     try {
-      scene = window.game && window.game.mainScene;
-      if (!scene || !scene.statusBar) return;
+      var scene = window.game && window.game.mainScene;
+      if (!scene || !scene.statusBar) return null;
+      return scene;
     } catch (e) {
-      return;
+      return null;
     }
+  }
+
+  function findReset(scene) {
+    var list = scene.children.list;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].text === '重置') return list[i];
+    }
+    return null;
+  }
+
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function applyLayout() {
+    var scene = getScene();
+    if (!scene) return;
     var compact = compactQuery.matches;
-    if (!resetButton) {
-      var list = scene.children.list;
-      for (var i = 0; i < list.length; i++) {
-        if (list[i] && list[i].text === '重置') { resetButton = list[i]; break; }
-      }
+    var portrait = portraitQuery.matches;
+    if (!resetButton) resetButton = findReset(scene);
+    if (resetButton && resetButton.shiftedForPortrait !== portrait) {
+      resetButton.shiftedForPortrait = portrait;
+      resetButton.x = portrait ? scene.r * 4.25 : 0;
     }
     if (applied === compact) return;
     applied = compact;
@@ -147,34 +238,90 @@ window.game = new CatchTheCatGame({
     }
   }
 
-  if (compactQuery.addEventListener) compactQuery.addEventListener('change', applyCompactLayout);
-  else if (compactQuery.addListener) compactQuery.addListener(applyCompactLayout);
-  window.addEventListener('resize', applyCompactLayout);
-  window.addEventListener('orientationchange', applyCompactLayout);
+  function showToast(text) {
+    var toast = document.getElementById('fs-toast');
+    if (!toast) return;
+    toast.textContent = text;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2600);
+  }
 
-  var immersiveTried = false;
-  function tryImmersive() {
+  function lockLandscape() {
+    if (window.screen && screen.orientation && screen.orientation.lock) {
+      try {
+        var result = screen.orientation.lock('landscape');
+        if (result && result.catch) result.catch(function () {});
+      } catch (e) {}
+    }
+  }
+
+  function enterFullscreen() {
+    var el = document.documentElement;
+    var request = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (!request) {
+      showToast('当前浏览器不支持全屏，请旋转手机横屏');
+      return;
+    }
+    try {
+      var result = request.call(el, { navigationUI: 'hide' });
+      if (result && result.then) {
+        result.then(lockLandscape).catch(function () {
+          showToast('全屏被拦截，请用系统浏览器打开');
+        });
+      } else {
+        setTimeout(lockLandscape, 300);
+      }
+    } catch (e) {
+      showToast('当前浏览器不支持全屏，请旋转手机横屏');
+    }
+  }
+
+  function onFirstTouch(event) {
+    if (event && event.target && event.target.closest && event.target.closest('#fs-btn')) return;
+    if (!compactQuery.matches || isFullscreen()) return;
     if (immersiveTried) return;
     immersiveTried = true;
-    var el = document.documentElement;
-    if (!el.requestFullscreen) return;
-    try {
-      var result = el.requestFullscreen({ navigationUI: 'hide' });
-      if (result && result.catch) result.catch(function () {});
-    } catch (e) {}
+    enterFullscreen();
   }
-  function onFirstTouch() {
-    if (compactQuery.matches && !document.fullscreenElement) tryImmersive();
+
+  var fsButton = document.getElementById('fs-btn');
+  if (fsButton) {
+    fsButton.addEventListener('click', function () {
+      if (isFullscreen()) {
+        var exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) {
+          try { exit.call(document); } catch (e) {}
+        }
+        return;
+      }
+      enterFullscreen();
+    });
   }
+
   document.addEventListener('pointerdown', onFirstTouch, true);
   document.addEventListener('touchstart', onFirstTouch, { capture: true, passive: true });
-  function resetImmersive() { immersiveTried = false; }
-  if (compactQuery.addEventListener) compactQuery.addEventListener('change', resetImmersive);
-  else if (compactQuery.addListener) compactQuery.addListener(resetImmersive);
+  document.addEventListener('fullscreenchange', function () {
+    if (isFullscreen()) lockLandscape();
+  });
+  document.addEventListener('webkitfullscreenchange', function () {
+    if (isFullscreen()) lockLandscape();
+  });
+
+  function onOrientationChange() {
+    immersiveTried = false;
+    applyLayout();
+  }
+  if (compactQuery.addEventListener) compactQuery.addEventListener('change', onOrientationChange);
+  else if (compactQuery.addListener) compactQuery.addListener(onOrientationChange);
+  if (portraitQuery.addEventListener) portraitQuery.addEventListener('change', applyLayout);
+  else if (portraitQuery.addListener) portraitQuery.addListener(applyLayout);
+  window.addEventListener('resize', applyLayout);
+  window.addEventListener('orientationchange', applyLayout);
 
   (function waitForScene() {
-    applyCompactLayout();
-    if (applied === null) requestAnimationFrame(waitForScene);
+    applyLayout();
+    if (!getScene() || applied === null) requestAnimationFrame(waitForScene);
   })();
 })();
 </script>
