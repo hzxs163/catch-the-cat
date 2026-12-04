@@ -1,4 +1,4 @@
-const VERSION = 'catch-the-cat-v2';
+const VERSION = 'catch-the-cat-v3';
 
 const SHELL = [
   './',

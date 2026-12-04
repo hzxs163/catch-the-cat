@@ -80,6 +80,22 @@ body{
 @media(orientation:landscape) and (max-height:600px){
   :root{--page-pad:6px;--card-pad:8px;--chrome-x:30px;--chrome-y:30px}
   .container{border-radius:14px}
+  #catch-the-cat{
+    width:min(calc(100vw - var(--chrome-x) - var(--safe-l) - var(--safe-r)),476px,calc((100vh - var(--chrome-y) - var(--safe-t) - var(--safe-b)) * 1.1841));
+    width:min(calc(100vw - var(--chrome-x) - var(--safe-l) - var(--safe-r)),476px,calc((100dvh - var(--chrome-y) - var(--safe-t) - var(--safe-b)) * 1.1841));
+    aspect-ratio:476 / 402;
+    overflow:hidden;
+    border-radius:0;
+  }
+  #catch-the-cat canvas{
+    position:absolute;
+    left:-10.924%;
+    top:-12.935%;
+    width:119.748%!important;
+    height:auto!important;
+    max-width:none;
+    border-radius:0;
+  }
 }
 </style>
 </head>
@@ -99,6 +115,47 @@ window.game = new CatchTheCatGame({
   statusBarAlign: "center",
   credit: " "
 });
+</script>
+<script>
+(function () {
+  var compactQuery = window.matchMedia('(orientation: landscape) and (max-height: 600px)');
+  var resetButton = null;
+  var applied = null;
+
+  function applyCompactLayout() {
+    var scene;
+    try {
+      scene = window.game && window.game.mainScene;
+      if (!scene || !scene.statusBar) return;
+    } catch (e) {
+      return;
+    }
+    var compact = compactQuery.matches;
+    if (!resetButton) {
+      var list = scene.children.list;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].text === '重置') { resetButton = list[i]; break; }
+      }
+    }
+    if (applied === compact) return;
+    applied = compact;
+    scene.statusBar.setVisible(!compact);
+    if (resetButton) {
+      resetButton.setVisible(!compact);
+      if (compact) resetButton.disableInteractive();
+      else resetButton.setInteractive();
+    }
+  }
+
+  if (compactQuery.addEventListener) compactQuery.addEventListener('change', applyCompactLayout);
+  else if (compactQuery.addListener) compactQuery.addListener(applyCompactLayout);
+  window.addEventListener('resize', applyCompactLayout);
+  window.addEventListener('orientationchange', applyCompactLayout);
+  (function waitForScene() {
+    applyCompactLayout();
+    if (applied === null) requestAnimationFrame(waitForScene);
+  })();
+})();
 </script>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
