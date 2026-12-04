@@ -151,6 +151,27 @@ window.game = new CatchTheCatGame({
   else if (compactQuery.addListener) compactQuery.addListener(applyCompactLayout);
   window.addEventListener('resize', applyCompactLayout);
   window.addEventListener('orientationchange', applyCompactLayout);
+
+  var immersiveTried = false;
+  function tryImmersive() {
+    if (immersiveTried) return;
+    immersiveTried = true;
+    var el = document.documentElement;
+    if (!el.requestFullscreen) return;
+    try {
+      var result = el.requestFullscreen({ navigationUI: 'hide' });
+      if (result && result.catch) result.catch(function () {});
+    } catch (e) {}
+  }
+  function onFirstTouch() {
+    if (compactQuery.matches && !document.fullscreenElement) tryImmersive();
+  }
+  document.addEventListener('pointerdown', onFirstTouch, true);
+  document.addEventListener('touchstart', onFirstTouch, { capture: true, passive: true });
+  function resetImmersive() { immersiveTried = false; }
+  if (compactQuery.addEventListener) compactQuery.addEventListener('change', resetImmersive);
+  else if (compactQuery.addListener) compactQuery.addListener(resetImmersive);
+
   (function waitForScene() {
     applyCompactLayout();
     if (applied === null) requestAnimationFrame(waitForScene);
