@@ -37,7 +37,9 @@ python -m http.server 8000
 └── assets/
     ├── catch-the-cat.js  原版游戏逻辑
     ├── phaser.min.js     Phaser 3.16.1
-    └── favicon.svg       标签页图标
+    ├── favicon.svg       标签页图标（矢量）
+    ├── favicon-32.png    标签页图标（位图兜底）
+    └── apple-touch-icon.png  添加到主屏幕图标
 ```
 
 ## 说明
