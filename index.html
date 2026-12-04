@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>围住小猫</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -18,32 +18,49 @@
   --bg-color:#f0f2f5;
   --card-bg:#ffffff;
   --shadow:0 8px 30px rgba(0,0,0,.08);
+  --page-pad:20px;
+  --card-pad:30px;
+  /* viewport space taken by page + card padding, per breakpoint */
+  --chrome-x:102px;
+  --chrome-y:102px;
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-r:env(safe-area-inset-right,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px);
 }
 *{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   background-color:var(--bg-color);
   background-image:linear-gradient(135deg,#f5f7fa 0%,#c3cfe2 100%);
   min-height:100vh;
+  min-height:100dvh;
+  overflow:hidden;
+  overscroll-behavior:none;
   display:flex;
   flex-direction:column;
   align-items:center;
   justify-content:center;
-  padding:20px;
+  padding-top:max(var(--page-pad),var(--safe-t));
+  padding-right:max(var(--page-pad),var(--safe-r));
+  padding-bottom:max(var(--page-pad),var(--safe-b));
+  padding-left:max(var(--page-pad),var(--safe-l));
 }
 .container{
   background-color:var(--card-bg);
   border-radius:20px;
   box-shadow:var(--shadow);
-  padding:30px;
+  padding:var(--card-pad);
   text-align:center;
-  width:100%;
-  max-width:700px;
+  width:fit-content;
+  max-width:100%;
   margin:auto;
   position:relative;
 }
 #catch-the-cat{
-  width:100%;
+  width:min(calc(100vw - var(--chrome-x) - var(--safe-l) - var(--safe-r)),570px,calc((100vh - var(--chrome-y) - var(--safe-t) - var(--safe-b)) * 1.1377));
+  width:min(calc(100vw - var(--chrome-x) - var(--safe-l) - var(--safe-r)),570px,calc((100dvh - var(--chrome-y) - var(--safe-t) - var(--safe-b)) * 1.1377));
   display:block;
   margin:0 auto;
   position:relative;
@@ -55,9 +72,14 @@ body{
   user-select:none;
 }
 #catch-the-cat div,#catch-the-cat span{font-size:18px!important;font-weight:bold;margin-bottom:10px;display:block}
-#catch-the-cat canvas{max-width:100%;height:auto!important;border-radius:10px}
+#catch-the-cat canvas{display:block;width:100%!important;height:auto!important;border-radius:10px;touch-action:manipulation}
 @media(max-width:600px){
-  .container{padding:15px}
+  :root{--page-pad:10px;--card-pad:14px;--chrome-x:50px;--chrome-y:50px}
+  .container{border-radius:16px}
+}
+@media(orientation:landscape) and (max-height:600px){
+  :root{--page-pad:6px;--card-pad:8px;--chrome-x:30px;--chrome-y:30px}
+  .container{border-radius:14px}
 }
 </style>
 </head>
@@ -77,14 +99,6 @@ window.game = new CatchTheCatGame({
   statusBarAlign: "center",
   credit: " "
 });
-(function hideCredit(){
-  var sc = window.game.mainScene;
-  if (sc && sc.creditText) {
-    sc.creditText.setVisible(false);
-    return;
-  }
-  requestAnimationFrame(hideCredit);
-})();
 </script>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
