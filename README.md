@@ -1,0 +1,46 @@
+# 围住小猫
+
+<p>
+  <a href="https://hzxs163.github.io/catch-the-cat/"><img alt="在线试玩" src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E8%AF%95%E7%8E%A9-online-2ea44f?logo=githubpages&logoColor=white"></a>
+  <img alt="Phaser" src="https://img.shields.io/badge/Phaser-3.16.1-8e44ad?logo=phaser&logoColor=white">
+  <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-vanilla-f7df1e?logo=javascript&logoColor=black">
+  <img alt="离线可玩" src="https://img.shields.io/badge/%E7%A6%BB%E7%BA%BF%E5%8F%AF%E7%8E%A9-yes-2ea44f">
+</p>
+
+复刻吾爱破解（52pojie）404 页面上的经典围猫小游戏。纯前端实现，无构建、无后端，打开即玩，也可完全离线运行。
+
+**在线试玩：** <https://hzxs163.github.io/catch-the-cat/>
+
+## 玩法
+
+- 11×11 交错点阵，开局随机生成 8 面墙
+- 点击空白圆点筑墙，猫每次沿可走方向移动一步
+- 把猫周围六个方向全部堵死即获胜
+- 猫跑到最外圈即判负
+- 左下角「重置」随时重开
+
+## 本地运行
+
+直接双击 `index.html` 即可。也可以起一个静态服务：
+
+```bash
+python -m http.server 8000
+```
+
+然后访问 <http://127.0.0.1:8000/>。
+
+## 项目结构
+
+```
+.
+├── index.html            页面与游戏初始化
+└── assets/
+    ├── catch-the-cat.js  原版游戏逻辑
+    ├── phaser.min.js     Phaser 3.16.1
+    └── favicon.svg       标签页图标
+```
+
+## 说明
+
+- 游戏引擎与美术资源取自吾爱破解 404 页面使用的 CatchTheCatGame（基于 Phaser 3），版权归原作者所有。
+- 本项目仅作学习与怀旧交流，请勿用于商业用途。
