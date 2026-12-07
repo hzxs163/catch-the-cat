@@ -19,6 +19,18 @@
     return;
   }
 
+  // ---------- 强制 Canvas 渲染 ----------
+  // 原版 CatchTheCatGame 内写死 type: Phaser.AUTO（优先 WebGL）。雷电等 x86 模拟器
+  // 的 WebView 常见 WebGL 能建上下文却渲染空白 -> 白屏。本游戏用 Canvas 足够，
+  // 且低端真机更稳。Phaser.AUTO 是运行时属性访问，这里把它重定向到 CANVAS。
+  try {
+    if (window.Phaser && typeof Phaser.CANVAS !== 'undefined') {
+      Object.defineProperty(Phaser, 'AUTO', {
+        value: Phaser.CANVAS, configurable: true, writable: true
+      });
+    }
+  } catch (e) {}
+
   // ---------- 初始化游戏 ----------
   window.game = new CatchTheCatGame({
     w: 11,
