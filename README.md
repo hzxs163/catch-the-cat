@@ -32,6 +32,25 @@ python -m http.server 8000
 
 然后访问 <http://127.0.0.1:8000/>。
 
+## 安卓 APK
+
+本项目通过 **GitHub Actions** 自动构建安卓安装包（`android/` 为内嵌 WebView 的原生壳工程，网页资源打包进 APK，**完全离线**，无需联网校验）。
+
+- 触发方式：推送 `v*` 标签，或在 [Actions](../../actions/workflows/android.yml) 手动 `Run workflow`。
+- 产物：workflow 结束后在运行页 **Artifacts** 下载
+  - `catch-the-cat-debug`：已用 debug 签名，**可直接安装**
+  - `catch-the-cat-release-unsigned`：未签名，用于自行签名 / 上架
+- 本地构建：装好 JDK 17 + Android SDK 后
+  ```bash
+  pip install Pillow && python tools/gen_launcher_icons.py   # 生成启动图标位图
+  # 将网页资源同步进工程（CI 自动执行）
+  mkdir -p android/app/src/main/assets/www
+  cp index.html manifest.json sw.js android/app/src/main/assets/www/
+  cp -r assets android/app/src/main/assets/www/assets
+  cd android && gradle assembleDebug
+  ```
+- 应用 ID：`icu.catchthecat.game`，最低支持 Android 7.0 (API 24)。
+
 ## 项目结构
 
 ```

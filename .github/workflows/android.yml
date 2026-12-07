@@ -1,0 +1,67 @@
+name: Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 构建 APK (assembleDebug / assembleRelease)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python (生成启动图标)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install Pillow
+        run: pip install Pillow
+
+      - name: Generate launcher icons
+        run: python tools/gen_launcher_icons.py
+
+      - name: Sync web assets into APK (完全离线)
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          cp index.html manifest.json sw.js android/app/src/main/assets/www/
+          cp -r assets android/app/src/main/assets/www/assets
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.2'
+
+      - name: Build APK
+        working-directory: android
+        run: gradle --no-daemon assembleDebug assembleRelease
+
+      - name: Upload debug APK (已签名，可直接安装)
+        uses: actions/upload-artifact@v4
+        with:
+          name: catch-the-cat-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload release APK (未签名)
+        uses: actions/upload-artifact@v4
+        with:
+          name: catch-the-cat-release-unsigned
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
