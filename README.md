@@ -39,7 +39,9 @@ python -m http.server 8000
 - 触发方式：推送 `v*` 标签，或在 [Actions](../../actions/workflows/android.yml) 手动 `Run workflow`。
 - 产物：workflow 结束后在运行页 **Artifacts** 下载
   - `catch-the-cat-debug`：已用 debug 签名，**可直接安装**
-  - `catch-the-cat-release-unsigned`：未签名，用于自行签名 / 上架
+  - `catch-the-cat-release-signed`：**已用 release keystore 正式签名**（zip 内含 `围小猫v<版本>.apk`）
+- Release 页面同时会附上签名 APK（GitHub Release 附件的 REST API 会剥离文件名中的中文，故附件用 ASCII 名 `catch-the-cat-v<版本>.apk`；若需要中文文件名，直接把 artifact 里的 `围小猫v<版本>.apk` 通过网页上传即可保留）。
+- 签名密钥：release 构建读取 Actions Secrets `KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS`（PKCS12）。密钥库请妥善离线备份，丢失将无法发布可覆盖升级的更新。
 - 本地构建：装好 JDK 17 + Android SDK 后
   ```bash
   pip install Pillow && python tools/gen_launcher_icons.py   # 生成启动图标位图

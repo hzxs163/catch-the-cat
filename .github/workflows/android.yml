@@ -108,7 +108,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="$GITHUB_REF_NAME"
-          NAME="围小猫v${TAG#v}.apk"
+          # 注意: GitHub Release 的 REST API 会剥离资源名里的非 ASCII 字符，
+          # 因此附件用 ASCII 名；带中文名的文件保留在 artifact zip 内 (dist/围小猫v*.apk)。
+          NAME="catch-the-cat-v${TAG#v}.apk"
           UP=$(curl -s --ssl-no-revoke -H "Authorization: Bearer $GH_TOKEN" \
                 "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
                 | jq -r '.upload_url // empty')
@@ -117,11 +119,9 @@ jobs:
             echo "未找到 tag $TAG 对应的 Release，跳过附加"
             exit 0
           fi
-          ENC=$(printf %s "$NAME" | jq -sRr '@uri')
           HTTP=$(curl -s --ssl-no-revoke -o /tmp/asset.json -w "%{http_code}" \
                 -X POST -H "Authorization: Bearer $GH_TOKEN" \
                 -H "Content-Type: application/vnd.android.package-archive" \
                 --data-binary @"${{ env.APK_PATH }}" \
-                "$UP?name=$ENC")
-          echo "asset upload http=$HTTP"
-          node -e 'try{const r=require("/tmp/asset.json");console.log("asset:",r.name||r.message)}catch(e){console.log("resp:",require("fs").readFileSync("/tmp/asset.json","utf8").slice(0,200))}' 2>/dev/null || true
+                "$UP?name=$NAME")
+          echo "asset upload http=$HTTP name=$NAME"
