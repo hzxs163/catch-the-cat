@@ -2,6 +2,14 @@ plugins {
     id 'com.android.application'
 }
 
+// 版本自动派生：优先取 -PVERSION_NAME / 环境变量，回退 1.2.0。
+// versionCode = major*10000 + minor*100 + patch（可用 -PVERSION_CODE 覆盖）。
+def verName = (findProperty('VERSION_NAME') ?: System.getenv('VERSION_NAME') ?: '1.2.0').toString()
+def verParts = verName.tokenize('.')
+def verCode = (verParts.size() >= 3) ? (verParts[0].toInteger() * 10000 + verParts[1].toInteger() * 100 + verParts[2].toInteger()) : 120
+def verCodeOverride = (findProperty('VERSION_CODE') ?: System.getenv('VERSION_CODE'))
+if (verCodeOverride) { verCode = verCodeOverride.toString().toInteger() }
+
 android {
     namespace 'icu.catchthecat.game'
     compileSdk 34
@@ -20,8 +28,8 @@ android {
         applicationId "icu.catchthecat.game"
         minSdk 24
         targetSdk 34
-        versionCode 120
-        versionName "1.2.0"
+        versionCode verCode
+        versionName verName
     }
 
     buildTypes {

@@ -16,6 +16,22 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 需要历史用于自动 changelog
+
+      - name: Resolve version (从 tag 自动递增)
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            VER="${GITHUB_REF_NAME#v}"
+          else
+            VER="1.2.0"
+          fi
+          case "$VER" in
+            [0-9]*.[0-9]*.[0-9]*) : ;;
+            *) VER="1.2.0" ;;
+          esac
+          echo "VERSION_NAME=$VER" >> "$GITHUB_ENV"
+          echo "Resolved VERSION_NAME=$VER"
 
       - name: Setup Python (生成启动图标)
         uses: actions/setup-python@v5
@@ -75,18 +91,15 @@ jobs:
           RELEASE_KEYSTORE_FILE: ${{ github.workspace }}/android/app/release.p12
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-        run: gradle --no-daemon assembleDebug assembleRelease
+        run: gradle --no-daemon assembleDebug assembleRelease -PVERSION_NAME="$VERSION_NAME"
 
       - name: Collect artifacts
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then VER="${GITHUB_REF_NAME#v}"; else VER=1.2.0; fi
           mkdir -p dist
           SRC=$(ls android/app/build/outputs/apk/release/app-release*.apk | head -1)
-          NAME="围小猫v${VER}.apk"
+          NAME="围小猫v${VERSION_NAME}.apk"
           cp "$SRC" "dist/$NAME"
-          echo "VER=$VER" >> "$GITHUB_ENV"
           echo "APK_PATH=dist/$NAME" >> "$GITHUB_ENV"
-          echo "APK_NAME=$NAME" >> "$GITHUB_ENV"
 
       - name: Upload debug APK (已签名，可直接安装)
         uses: actions/upload-artifact@v4
@@ -102,26 +115,56 @@ jobs:
           path: ${{ env.APK_PATH }}
           if-no-files-found: error
 
-      - name: Attach signed APK to GitHub Release
+      - name: Publish to GitHub Release (自动建 Release + 覆盖附件 + 中文 label)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="$GITHUB_REF_NAME"
-          # 注意: GitHub Release 的 REST API 会剥离资源名里的非 ASCII 字符，
-          # 因此附件用 ASCII 名；带中文名的文件保留在 artifact zip 内 (dist/围小猫v*.apk)。
-          NAME="catch-the-cat-v${TAG#v}.apk"
-          UP=$(curl -s --ssl-no-revoke -H "Authorization: Bearer $GH_TOKEN" \
-                "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
-                | jq -r '.upload_url // empty')
-          UP="${UP%%\{*}"
-          if [ -z "$UP" ]; then
-            echo "未找到 tag $TAG 对应的 Release，跳过附加"
-            exit 0
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          REL_API="https://api.github.com/repos/$GITHUB_REPOSITORY/releases"
+          AUTH=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+
+          RID=$(curl -s --ssl-no-revoke "${AUTH[@]}" "$REL_API/tags/$TAG" | jq -r '.id // empty')
+
+          if [ -z "$RID" ]; then
+            PREV=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || echo "")
+            if [ -n "$PREV" ]; then
+              CH=$(git log --no-merges --pretty='- %s' "${PREV}..${TAG}" || true)
+            else
+              CH="- 见提交历史"
+            fi
+            [ -z "$CH" ] && CH="- 本版本更新"
+            BODY="自动构建（GitHub Actions）。版本 ${TAG}。
+
+## 更新内容
+${CH}
+
+> 附件为已正式签名 (v2/v3) 的离线 APK；中文文件名见 Artifacts 内的 dist/围小猫v*.apk。"
+            RID=$(jq -n --arg t "$TAG" --arg b "$BODY" \
+                    '{tag_name:$t, name:("围住小猫 "+$t), body:$b, draft:false, prerelease:false}' \
+                  | curl -s --ssl-no-revoke -X POST "${AUTH[@]}" -H "Content-Type: application/json" \
+                      -d @- "$REL_API" | jq -r '.id')
+            echo "已自动创建 Release id=$RID"
           fi
-          HTTP=$(curl -s --ssl-no-revoke -o /tmp/asset.json -w "%{http_code}" \
-                -X POST -H "Authorization: Bearer $GH_TOKEN" \
-                -H "Content-Type: application/vnd.android.package-archive" \
-                --data-binary @"${{ env.APK_PATH }}" \
-                "$UP?name=$NAME")
-          echo "asset upload http=$HTTP name=$NAME"
+
+          UPLOAD=$(curl -s --ssl-no-revoke "${AUTH[@]}" "$REL_API/$RID" | jq -r '.upload_url' | sed 's/{.*//')
+          NAME="catch-the-cat-v${TAG#v}.apk"
+
+          SAME=$(curl -s --ssl-no-revoke "${AUTH[@]}" "$REL_API/$RID/assets" | jq -r --arg n "$NAME" '.[]|select(.name==$n)|.id' | head -1)
+          if [ -n "$SAME" ] && [ "$SAME" != "null" ]; then
+            curl -s --ssl-no-revoke -o /dev/null -X DELETE "${AUTH[@]}" "$REL_API/assets/$SAME"
+            echo "删除同名旧附件 $SAME"
+          fi
+
+          UPRES=$(curl -s --ssl-no-revoke -o /tmp/asset.json -w '%{http_code}' -X POST \
+                    -H "Authorization: Bearer $GH_TOKEN" \
+                    -H "Content-Type: application/vnd.android.package-archive" \
+                    --data-binary @"${{ env.APK_PATH }}" \
+                    "$UPLOAD?name=$NAME")
+          echo "asset upload http=$UPRES name=$NAME"
+
+          AID=$(jq -r '.id' /tmp/asset.json)
+          printf '{"label":"围小猫v%s.apk"}' "${TAG#v}" \
+            | curl -s --ssl-no-revoke -o /dev/null -w 'label_set=%{http_code}\n' -X PATCH "${AUTH[@]}" \
+                -H "Content-Type: application/json" --data-binary @- "$REL_API/assets/$AID"
