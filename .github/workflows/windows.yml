@@ -1,0 +1,102 @@
+name: Windows EXE
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: 构建便携 exe (WebView2)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Build self-contained HTML bundle
+        run: |
+          python tools/build_bundle.py
+          python tools/emit_header.py
+
+      - name: Fetch WebView2 SDK
+        run: |
+          curl -sSL -o wv.zip "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2"
+          mkdir -p wv
+          cd wv && unzip -q ../wv.zip && cd ..
+          ls wv/build/native/include/WebView2.h
+          ls wv/runtimes/win-x64/native/WebView2LoaderStatic.lib
+
+      - name: Compile exe (static link)
+        env:
+          MSYS_NO_PATHCONV: 1
+        run: |
+          cl /nologo /EHsc /std:c++17 /O2 /MT /utf-8 \
+             /I "wv/build/native/include" \
+             desktop/main.cpp \
+             /Fe:catch-the-cat-win-x64.exe \
+             /link /SUBSYSTEM:WINDOWS \
+             /LIBPATH:"wv/runtimes/win-x64/native" \
+             WebView2LoaderStatic.lib
+          ls -la catch-the-cat-win-x64.exe
+
+      - name: Upload exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: catch-the-cat-win-x64
+          path: catch-the-cat-win-x64.exe
+          if-no-files-found: error
+
+      - name: Publish to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          REL_API="https://api.github.com/repos/$GITHUB_REPOSITORY/releases"
+          AUTH=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+
+          RID=$(curl -s "${AUTH[@]}" "$REL_API/tags/$TAG" | jq -r '.id // empty')
+          if [ -z "$RID" ]; then
+            RID=$(jq -n --arg t "$TAG" '{tag_name:$t, name:("围住小猫 "+$t), body:"自动构建（GitHub Actions）。", draft:false, prerelease:false}' \
+                  | curl -s -X POST "${AUTH[@]}" -H "Content-Type: application/json" -d @- "$REL_API" | jq -r '.id')
+            echo "已创建 Release id=$RID"
+          fi
+
+          UPLOAD=$(curl -s "${AUTH[@]}" "$REL_API/$RID" | jq -r '.upload_url' | sed 's/{.*//')
+          NAME="catch-the-cat-win-x64-v${TAG#v}.exe"
+
+          SAME=$(curl -s "${AUTH[@]}" "$REL_API/$RID/assets" | jq -r --arg n "$NAME" '.[]|select(.name==$n)|.id' | head -1)
+          if [ -n "$SAME" ] && [ "$SAME" != "null" ]; then
+            curl -s -o /dev/null -X DELETE "${AUTH[@]}" "$REL_API/assets/$SAME"
+          fi
+
+          UPRES=$(curl -s -o /tmp/asset.json -w '%{http_code}' -X POST \
+                    -H "Authorization: Bearer $GH_TOKEN" \
+                    -H "Content-Type: application/octet-stream" \
+                    --data-binary "@catch-the-cat-win-x64.exe" \
+                    "$UPLOAD?name=$NAME")
+          echo "asset upload http=$UPRES name=$NAME"
+
+          AID=$(jq -r '.id' /tmp/asset.json)
+          printf '{"label":"围小猫v%s-win.exe"}' "${TAG#v}" \
+            | curl -s -o /dev/null -w 'label_set=%{http_code}\n' -X PATCH "${AUTH[@]}" \
+                -H "Content-Type: application/json" --data-binary @- "$REL_API/assets/$AID"
