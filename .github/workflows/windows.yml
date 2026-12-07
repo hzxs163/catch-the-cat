@@ -41,7 +41,10 @@ jobs:
           curl -sSL -o wv.zip "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2"
           mkdir -p wv && (cd wv && unzip -q ../wv.zip)
           WV_INC=$(dirname "$(find wv -name WebView2.h | head -1)")
-          WV_LIB=$(dirname "$(find wv -name WebView2LoaderStatic.lib | head -1)")
+          WV_LIB=$(dirname "$(find wv -path '*x64*' -name WebView2LoaderStatic.lib | head -1)")
+          if [ -z "$WV_LIB" ]; then
+            WV_LIB=$(dirname "$(find wv -name WebView2LoaderStatic.lib | head -1)")
+          fi
           if [ -z "$WV_LIB" ]; then
             echo "未找到 WebView2LoaderStatic.lib，列出所有 .lib/.dll 供诊断："
             find wv -name '*.lib' -o -name '*.dll' | sort

@@ -61,7 +61,7 @@ static void create_webview() {
                             if (FAILED(r2) || !ctrlArg) return r2;
                             g_controller = ctrlArg;
                             ComPtr<ICoreWebView2> webview;
-                            g_controller->get_WebView(&webview);
+                            g_controller->get_CoreWebView2(&webview);
                             if (webview) {
                                 std::wstring html =
                                     utf8_to_wide((const char *)bundle_html, bundle_html_len);
