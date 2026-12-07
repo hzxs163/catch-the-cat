@@ -73,10 +73,12 @@
     try {
       label = scene.add.text(cw / 2, ch - 6, '步数 0', {
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        fontSize: '22px',
         fontStyle: 'bold',
-        color: '#5b7a6a'
+        color: '#e8590c',
+        stroke: '#ffffff',
+        strokeThickness: 3
       });
+      label.setFontSize(scene.r || 20); // 与「重置」按钮字号一致（原版用 e.r）
       label.setOrigin(0.5, 1).setDepth(100);
     } catch (e) {
       return;
