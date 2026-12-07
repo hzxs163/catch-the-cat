@@ -135,12 +135,7 @@ jobs:
               CH="- 见提交历史"
             fi
             [ -z "$CH" ] && CH="- 本版本更新"
-            BODY="自动构建（GitHub Actions）。版本 ${TAG}。
-
-## 更新内容
-${CH}
-
-> 附件为已正式签名 (v2/v3) 的离线 APK；中文文件名见 Artifacts 内的 dist/围小猫v*.apk。"
+            BODY=$(printf '自动构建（GitHub Actions）。版本 %s。\n\n## 更新内容\n%s\n\n> 附件为已正式签名 (v2/v3) 的离线 APK；中文文件名见 Artifacts 内的 dist/围小猫v*.apk。' "$TAG" "$CH")
             RID=$(jq -n --arg t "$TAG" --arg b "$BODY" \
                     '{tag_name:$t, name:("围住小猫 "+$t), body:$b, draft:false, prerelease:false}' \
                   | curl -s --ssl-no-revoke -X POST "${AUTH[@]}" -H "Content-Type: application/json" \
