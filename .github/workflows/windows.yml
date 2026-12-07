@@ -39,21 +39,28 @@ jobs:
       - name: Fetch WebView2 SDK
         run: |
           curl -sSL -o wv.zip "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2"
-          mkdir -p wv
-          cd wv && unzip -q ../wv.zip && cd ..
-          ls wv/build/native/include/WebView2.h
-          ls wv/runtimes/win-x64/native/WebView2LoaderStatic.lib
+          mkdir -p wv && (cd wv && unzip -q ../wv.zip)
+          WV_INC=$(dirname "$(find wv -name WebView2.h | head -1)")
+          WV_LIB=$(dirname "$(find wv -name WebView2LoaderStatic.lib | head -1)")
+          if [ -z "$WV_LIB" ]; then
+            echo "未找到 WebView2LoaderStatic.lib，列出所有 .lib/.dll 供诊断："
+            find wv -name '*.lib' -o -name '*.dll' | sort
+            exit 1
+          fi
+          echo "WV_INC=$WV_INC" >> "$GITHUB_ENV"
+          echo "WV_LIB=$WV_LIB" >> "$GITHUB_ENV"
+          echo "INC=$WV_INC  LIB=$WV_LIB"
 
       - name: Compile exe (static link)
         env:
           MSYS_NO_PATHCONV: 1
         run: |
           cl /nologo /EHsc /std:c++17 /O2 /MT /utf-8 \
-             /I "wv/build/native/include" \
+             /I "$WV_INC" \
              desktop/main.cpp \
              /Fe:catch-the-cat-win-x64.exe \
              /link /SUBSYSTEM:WINDOWS \
-             /LIBPATH:"wv/runtimes/win-x64/native" \
+             /LIBPATH:"$WV_LIB" \
              WebView2LoaderStatic.lib
           ls -la catch-the-cat-win-x64.exe
 
