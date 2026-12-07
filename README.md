@@ -24,7 +24,7 @@
 
 ## 本地运行
 
-直接双击 `index.html` 即可。也可以起一个静态服务：
+> 提示：直接双击 `index.html`（`file://`）在现代浏览器中会禁用 Service Worker，无法离线。建议起一个本地静态服务：
 
 ```bash
 python -m http.server 8000
@@ -36,12 +36,15 @@ python -m http.server 8000
 
 ```
 .
-├── index.html            页面与游戏初始化
+├── index.html            页面与样式（脚本已拆分，便于缓存与 CSP）
 ├── manifest.json         PWA 应用信息
 ├── sw.js                 Service Worker（离线缓存）
+├── LICENSE               本仓库自有代码许可证 (MIT)
+├── NOTICE                第三方组件版权与许可证声明
 └── assets/
-    ├── catch-the-cat.js  原版游戏逻辑
+    ├── catch-the-cat.js  原版游戏逻辑 (ganlvtech/phaser-catch-the-cat)
     ├── phaser.min.js     Phaser 3.16.1
+    ├── layout.js         初始化 / 响应式布局 / 全屏 / SW 注册
     ├── favicon.svg       标签页图标（矢量）
     ├── favicon-32.png    标签页图标（位图兜底）
     ├── apple-touch-icon.png  添加到主屏幕图标
@@ -53,6 +56,10 @@ python -m http.server 8000
 
 ## 说明
 
-- 横屏首次触摸会自动进入全屏，以隐藏手机顶部的时间、电量等系统状态栏；受浏览器限制，iOS Safari 无法隐藏。
+- 移动端横屏时可点右下角「横屏」按钮进入全屏，以隐藏系统状态栏；不再在首次触摸时自动全屏，避免误触。受浏览器限制，iOS Safari 无法隐藏状态栏，`screen.orientation.lock` 也仅部分安卓 Chrome 支持。
+
+## 许可
+
+本仓库自有代码采用 [MIT License](LICENSE)；所捆绑的 Phaser、phaser-catch-the-cat 及美术资源保留各自版权，详见 [NOTICE](NOTICE)。
 - 游戏引擎与美术资源取自吾爱破解 404 页面使用的 CatchTheCatGame（基于 Phaser 3），版权归原作者所有。
 - 本项目仅作学习与怀旧交流，请勿用于商业用途。

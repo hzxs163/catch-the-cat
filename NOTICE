@@ -1,0 +1,27 @@
+围住小猫 (catch-the-cat) — Third-Party Notices
+================================================
+
+本仓库的自有代码采用 MIT License（见 LICENSE）。以下第三方组件保留其各自
+原有的许可证与版权归属，请一并保留相应声明。
+
+1. Phaser
+   - 文件: assets/phaser.min.js
+   - 版本: Phaser 3.16.1
+   - 版权: Copyright (c) 2004 Richard Davey / Photon Storm
+   - 许可证: MIT
+   - 项目: https://phaser.io
+   - 源码: https://github.com/photonstorm/phaser
+
+2. phaser-catch-the-cat
+   - 文件: assets/catch-the-cat.js
+   - 作者: ganlvtech
+   - 许可证: MIT
+   - 项目: https://github.com/ganlvtech/phaser-catch-the-cat
+   - 说明: 原版游戏逻辑（棋盘、寻路、渲染），本仓库仅做了离线化、
+     移动端布局与响应式适配，未修改核心玩法。
+
+3. 美术与玩法灵感
+   - 游戏美术与玩法参考自吾爱破解（52pojie）404 页面上的经典围猫小游戏，
+     相关原始版权由 52pojie 保留。
+
+本仓库仅作学习与怀旧交流之用，请勿用于商业用途。

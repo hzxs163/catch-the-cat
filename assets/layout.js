@@ -1,0 +1,171 @@
+/*
+ * 围住小猫 —— 页面装配脚本
+ * 负责：初始化游戏、响应式布局切换、全屏按钮、Service Worker 注册。
+ * 与 index.html 解耦，便于缓存与后续加 CSP。
+ */
+(function () {
+  'use strict';
+
+  var host = document.getElementById('catch-the-cat');
+
+  // 资源加载失败兜底（CDN 被拦 / Service Worker 缓存损坏 / file:// 双击）
+  if (typeof Phaser === 'undefined' || typeof CatchTheCatGame === 'undefined') {
+    var container = document.querySelector('.container');
+    if (container) {
+      container.innerHTML =
+        '<p style="padding:40px 24px;line-height:1.6;color:#5a6472;font-size:15px">' +
+        '游戏资源加载失败，请刷新页面重试。<br>若通过 <code>file://</code> 直接打开，请改用本地静态服务运行。</p>';
+    }
+    return;
+  }
+
+  // ---------- 初始化游戏 ----------
+  window.game = new CatchTheCatGame({
+    w: 11,
+    h: 11,
+    r: 20,
+    backgroundColor: 0xffffff,
+    parent: 'catch-the-cat',
+    statusBarAlign: 'center',
+    credit: ' '
+  });
+
+  // ---------- 响应式布局 ----------
+  var compactQuery = window.matchMedia('(orientation: landscape) and (max-height: 600px)');
+  var portraitQuery = window.matchMedia('(max-width: 600px) and (orientation: portrait)');
+  var resetLabels = { '重置': 1, '重开': 1, 'Reset': 1, 'restart': 1 };
+  var resetButton = null;
+  var applied = null;
+  var toastTimer = null;
+
+  function getScene() {
+    try {
+      var scene = window.game && window.game.mainScene;
+      if (!scene || !scene.statusBar) return null;
+      return scene;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // 按文字定位重置按钮；兼容库内可能的中英文标签，避免静默失效
+  function findReset(scene) {
+    var list = scene.children.list;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (it && typeof it.text === 'string' && resetLabels[it.text]) return it;
+    }
+    return null;
+  }
+
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function applyLayout() {
+    var scene = getScene();
+    if (!scene) return;
+    var compact = compactQuery.matches;
+    var portrait = portraitQuery.matches;
+    if (!resetButton) resetButton = findReset(scene);
+    if (resetButton && resetButton.shiftedForPortrait !== portrait) {
+      resetButton.shiftedForPortrait = portrait;
+      resetButton.x = portrait ? scene.r * 4.25 : 0;
+    }
+    if (applied === compact) return;
+    applied = compact;
+    scene.statusBar.setVisible(!compact);
+    if (resetButton) {
+      resetButton.setVisible(!compact);
+      if (compact) resetButton.disableInteractive();
+      else resetButton.setInteractive();
+    }
+  }
+
+  // ---------- 全屏（仅由按钮触发，不再首触自动进入） ----------
+  function showToast(text) {
+    var toast = document.getElementById('fs-toast');
+    if (!toast) return;
+    toast.textContent = text;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2600);
+  }
+
+  function lockLandscape() {
+    if (window.screen && screen.orientation && screen.orientation.lock) {
+      try {
+        var result = screen.orientation.lock('landscape');
+        if (result && result.catch) result.catch(function () {});
+      } catch (e) {}
+    }
+  }
+
+  function enterFullscreen() {
+    var el = document.documentElement;
+    var request = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (!request) {
+      showToast('当前浏览器不支持全屏，请旋转手机横屏');
+      return;
+    }
+    try {
+      var result = request.call(el, { navigationUI: 'hide' });
+      if (result && result.then) {
+        result.then(lockLandscape).catch(function () {
+          showToast('全屏被拦截，请用系统浏览器打开');
+        });
+      } else {
+        setTimeout(lockLandscape, 300);
+      }
+    } catch (e) {
+      showToast('当前浏览器不支持全屏，请旋转手机横屏');
+    }
+  }
+
+  var fsButton = document.getElementById('fs-btn');
+  if (fsButton) {
+    fsButton.addEventListener('click', function () {
+      if (isFullscreen()) {
+        var exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) {
+          try { exit.call(document); } catch (e) {}
+        }
+        return;
+      }
+      enterFullscreen();
+    });
+  }
+
+  document.addEventListener('fullscreenchange', function () {
+    if (isFullscreen()) lockLandscape();
+  });
+  document.addEventListener('webkitfullscreenchange', function () {
+    if (isFullscreen()) lockLandscape();
+  });
+
+  function onOrientationChange() {
+    applied = null; // 方向变化后重新判定并应用一次
+    applyLayout();
+  }
+  if (compactQuery.addEventListener) compactQuery.addEventListener('change', onOrientationChange);
+  else if (compactQuery.addListener) compactQuery.addListener(onOrientationChange);
+  if (portraitQuery.addEventListener) portraitQuery.addEventListener('change', applyLayout);
+  else if (portraitQuery.addListener) portraitQuery.addListener(applyLayout);
+  window.addEventListener('resize', applyLayout);
+  window.addEventListener('orientationchange', applyLayout);
+
+  // 等待场景就绪：有界轮询，最多 3s，避免异常时 rAF 无限空跑
+  (function waitForScene(deadline) {
+    applyLayout();
+    if ((!getScene() || applied === null) && performance.now() < deadline) {
+      requestAnimationFrame(function () { waitForScene(deadline); });
+    }
+  })(performance.now() + 3000);
+
+  // ---------- Service Worker ----------
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+})();
