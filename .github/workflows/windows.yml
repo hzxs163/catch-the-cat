@@ -64,7 +64,7 @@ jobs:
              /Fe:catch-the-cat-win-x64.exe \
              /link /SUBSYSTEM:WINDOWS \
              /LIBPATH:"$WV_LIB" \
-             WebView2LoaderStatic.lib
+             WebView2LoaderStatic.lib advapi32.lib shell32.lib ole32.lib user32.lib
           ls -la catch-the-cat-win-x64.exe
 
       - name: Upload exe artifact
