@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
-    name: 构建 APK (assembleDebug / assembleRelease)
+    name: 构建并签名 APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -57,9 +57,36 @@ jobs:
         with:
           gradle-version: '8.2'
 
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            mkdir -p android/app
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.p12
+            echo "keystore 写入: $(wc -c < android/app/release.p12) bytes"
+          else
+            echo "未配置 KEYSTORE_BASE64，release 将为未签名"
+          fi
+
       - name: Build APK
         working-directory: android
+        env:
+          RELEASE_KEYSTORE_FILE: ${{ github.workspace }}/android/app/release.p12
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: gradle --no-daemon assembleDebug assembleRelease
+
+      - name: Collect artifacts
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then VER="${GITHUB_REF_NAME#v}"; else VER=1.2.0; fi
+          mkdir -p dist
+          SRC=$(ls android/app/build/outputs/apk/release/app-release*.apk | head -1)
+          NAME="围小猫v${VER}.apk"
+          cp "$SRC" "dist/$NAME"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "APK_PATH=dist/$NAME" >> "$GITHUB_ENV"
+          echo "APK_NAME=$NAME" >> "$GITHUB_ENV"
 
       - name: Upload debug APK (已签名，可直接安装)
         uses: actions/upload-artifact@v4
@@ -68,9 +95,33 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-      - name: Upload release APK (未签名)
+      - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: catch-the-cat-release-unsigned
-          path: android/app/build/outputs/apk/release/*.apk
-          if-no-files-found: warn
+          name: catch-the-cat-release-signed
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
+
+      - name: Attach signed APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          NAME="围小猫v${TAG#v}.apk"
+          UP=$(curl -s --ssl-no-revoke -H "Authorization: Bearer $GH_TOKEN" \
+                "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+                | jq -r '.upload_url // empty')
+          UP="${UP%%\{*}"
+          if [ -z "$UP" ]; then
+            echo "未找到 tag $TAG 对应的 Release，跳过附加"
+            exit 0
+          fi
+          ENC=$(printf %s "$NAME" | jq -sRr '@uri')
+          HTTP=$(curl -s --ssl-no-revoke -o /tmp/asset.json -w "%{http_code}" \
+                -X POST -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Content-Type: application/vnd.android.package-archive" \
+                --data-binary @"${{ env.APK_PATH }}" \
+                "$UP?name=$ENC")
+          echo "asset upload http=$HTTP"
+          node -e 'try{const r=require("/tmp/asset.json");console.log("asset:",r.name||r.message)}catch(e){console.log("resp:",require("fs").readFileSync("/tmp/asset.json","utf8").slice(0,200))}' 2>/dev/null || true

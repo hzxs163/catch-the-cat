@@ -6,12 +6,22 @@ android {
     namespace 'icu.catchthecat.game'
     compileSdk 34
 
+    signingConfigs {
+        release {
+            storeFile file(System.getenv("RELEASE_KEYSTORE_FILE") ?: "release.p12")
+            storeType "PKCS12"
+            storePassword System.getenv("KEYSTORE_PASSWORD") ?: ""
+            keyAlias System.getenv("KEY_ALIAS") ?: "catchthecat"
+            keyPassword System.getenv("KEYSTORE_PASSWORD") ?: ""
+        }
+    }
+
     defaultConfig {
         applicationId "icu.catchthecat.game"
         minSdk 24
         targetSdk 34
-        versionCode 110
-        versionName "1.1.0"
+        versionCode 120
+        versionName "1.2.0"
     }
 
     buildTypes {
@@ -22,6 +32,10 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // 仅在配置了签名密钥时签名（本地无密钥时 assembleRelease 产出未签名包）
+            if (System.getenv("KEYSTORE_PASSWORD")) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
