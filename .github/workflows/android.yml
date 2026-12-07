@@ -41,11 +41,13 @@ jobs:
           java-version: '17'
 
       - name: Ensure Android SDK packages (使用运行器预装 SDK)
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
         run: |
-          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          [ -x "$SDKM" ] || SDKM="sdkmanager"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
+          if [ -z "$SDKM" ]; then
+            echo "未在 ANDROID_HOME 下找到 sdkmanager，交给 AGP 自动下载所需组件"
+            exit 0
+          fi
           echo "Using sdkmanager: $SDKM"
           yes | "$SDKM" --licenses >/dev/null 2>&1 || true
           "$SDKM" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
