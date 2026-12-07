@@ -62,9 +62,55 @@
     return !!(document.fullscreenElement || document.webkitFullscreenElement);
   }
 
+  function initSteps(scene) {
+    if (scene.__stepsHooked) return;
+    scene.__stepsHooked = true;
+    var steps = 0;
+    var g = window.game;
+    var cw = (g.scale && g.scale.width) || (g.canvas && g.canvas.width) || 440;
+    var ch = (g.scale && g.scale.height) || (g.canvas && g.canvas.height) || 460;
+    var label;
+    try {
+      label = scene.add.text(cw / 2, ch - 6, '步数 0', {
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        fontSize: '22px',
+        fontStyle: 'bold',
+        color: '#5b7a6a'
+      });
+      label.setOrigin(0.5, 1).setDepth(100);
+    } catch (e) {
+      return;
+    }
+    function upd() { label.setText('步数 ' + steps); }
+
+    // 玩家每筑一墙，游戏调用 cat.step()（猫走一步）——计一次
+    var cat = scene.cat;
+    if (cat && typeof cat.step === 'function') {
+      var origStep = cat.step;
+      cat.step = function () {
+        var r = origStep.apply(this, arguments);
+        steps++;
+        upd();
+        return r;
+      };
+    }
+    // 重开时归零
+    var origReset = scene.reset;
+    if (typeof origReset === 'function') {
+      scene.reset = function () {
+        var r = origReset.apply(this, arguments);
+        steps = 0;
+        upd();
+        return r;
+      };
+    }
+    upd();
+  }
+
   function applyLayout() {
     var scene = getScene();
     if (!scene) return;
+    initSteps(scene);
     var compact = compactQuery.matches;
     var portrait = portraitQuery.matches;
     if (!resetButton) resetButton = findReset(scene);
