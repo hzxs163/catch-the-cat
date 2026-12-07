@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
         webView.setVisibility(View.GONE);
 
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-        setImmersive(true);
+        applyImmersive(true);
     }
 
     private void hideFullscreen() {
@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
         webView.setVisibility(View.VISIBLE);
 
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
-        setImmersive(false);
+        applyImmersive(false);
 
         if (customCallback != null) {
             customCallback.onCustomViewHidden();
@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
     }
 
     @SuppressWarnings("deprecation")
-    private void setImmersive(boolean on) {
+    private void applyImmersive(boolean on) {
         View decor = getWindow().getDecorView();
         if (on) {
             decor.setSystemUiVisibility(
